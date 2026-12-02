@@ -221,8 +221,8 @@ class CollectionBuilder:
         if not rows:
             raise RuntimeError(self._rule.empty_message)
 
-        inventory_path = output_dir / f"{output_base}.csv"
-        label_path = output_dir / f"{output_base}.lblx"
+        inventory_path = output_dir / f"collection_{output_base}.csv"
+        label_path = output_dir / f"collection_{output_base}.lblx"
         skip_path = None if skip_report is None else Path(skip_report).resolve()
 
         # PDS DSV inventory uses CRLF record delimiters, sorted by LID and VID.
