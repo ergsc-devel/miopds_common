@@ -93,7 +93,7 @@ class BundleBuilder:
                 f"No Product_Collection labels (*.lblx) were found under {bundle_dir}"
             )
 
-        output = bundle_dir / (output_name or f"{bundle_dir.name}.lblx")
+        output = bundle_dir / (output_name or f"bundle_{bundle_dir.name}.lblx")
         xml_text = self._template.render(**self._context(members))
         check_well_formed(xml_text, source=output.name)
         output.write_text(xml_text, encoding="utf-8", newline="\n")
