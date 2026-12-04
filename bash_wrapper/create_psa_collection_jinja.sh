@@ -16,16 +16,38 @@
 # Usage / 使い方:
 #   create_psa_collection_jinja.sh [COLLECTION_NAME]
 #
+#   Without COLLECTION_NAME, the name in the settings file is used.
+#   COLLECTION_NAME を渡さなければ、設定ファイルの名前を使う。
+#
 # Optional environment overrides:
 #   ARCHIVE_ROOT, BUNDLE_NAME, COLLECTION_DIR, LABEL_DIR,
-#   MISSION_TIMELINE, PYTHON, VALIDATE_ENABLED
+#   MISSION_TIMELINE, PIPELINE_SETTINGS, PYTHON, VALIDATE_ENABLED,
+#   VALIDATE_OPTION
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Read the settings file of one data Collection (README.md). Choose the file with
+# PIPELINE_SETTINGS (any name); without it, the default below is read. Environment
+# variables given when running the script win over the values in the file.
+# 1つのデータの Collection の設定ファイルを読む（README.md）。ファイルは
+# PIPELINE_SETTINGS で選ぶ（名前は自由）。指定がなければ下の既定のファイルを読む。
+# 実行時に付けた環境変数は、ファイルの値より優先される。
+PIPELINE_SETTINGS="${PIPELINE_SETTINGS:-$SCRIPT_DIR/../user_config/pipeline_settings.sh}"
+[[ -r "$PIPELINE_SETTINGS" ]] || {
+  echo "ERROR: settings file is not readable: $PIPELINE_SETTINGS" >&2
+  echo "       Copy user_config/pipeline_settings.sh, or set PIPELINE_SETTINGS" >&2
+  exit 1
+}
+SETTINGS_DIR="$(cd "$(dirname "$PIPELINE_SETTINGS")" && pwd)"
+# Use the full path: "source" searches PATH for a name without "/"
+# 絶対パスにする（source は、/ のない名前を PATH から探すため）
+PIPELINE_SETTINGS="$SETTINGS_DIR/${PIPELINE_SETTINGS##*/}"
+source "$PIPELINE_SETTINGS"
+
 # -- Archive and Collection settings -------------------------------------------
-COLLECTION_NAME="${1:-data_calibrated_efd}"
+COLLECTION_NAME="${1:-${COLLECTION_NAME:-data_calibrated_efd}}"
 BUNDLE_NAME="${BUNDLE_NAME:-bc_mmo_pwi}"
 
 # Root containing bundle directories such as bc_mmo_pwi (default: the current
@@ -37,7 +59,7 @@ ARCHIVE_ROOT="${ARCHIVE_ROOT%/}"
 
 # Derive the collection directory automatically. COLLECTION_DIR remains an
 # environment override for testing or a non-standard deployment.
-COLLECTION_DIR="${COLLECTION_DIR:-${ARCHIVE_ROOT}/${BUNDLE_NAME}/${COLLECTION_NAME}}"
+COLLECTION_DIR="${COLLECTION_DIR:-${ARCHIVE_ROOT}/${BUNDLE_NAME}}"
 COLLECTION_DIR="${COLLECTION_DIR%/}"
 
 # Labels are searched recursively below this directory, e.g.
@@ -52,9 +74,9 @@ PUBLICATION_YEAR="${PUBLICATION_YEAR:-2027}"
 VERSION_ID="${VERSION_ID:-1.0}"
 
 # Template and config files.
-TEMPLATE_FILE="${TEMPLATE_FILE:-$SCRIPT_DIR/../templates/collection_template.xml.j2}"
-MISSION_CONFIG="${MISSION_CONFIG:-$SCRIPT_DIR/../config/mission.json}"
-DATASET_CONFIG="${DATASET_CONFIG:-$SCRIPT_DIR/../config/dataset_pwi_efd.json}"
+TEMPLATE_FILE="${TEMPLATE_FILE:-$SCRIPT_DIR/../label_templates/collection_template.xml.j2}"
+MISSION_CONFIG="${MISSION_CONFIG:-$SCRIPT_DIR/../user_config/mission.json}"
+DATASET_CONFIG="${DATASET_CONFIG:-$SCRIPT_DIR/../user_config/dataset_pwi_efd.json}"
 # Timeline (optional): checked only when it is given. labels2collection does
 # not read it.
 # 期間表（任意）：指定したときだけ確かめる。labels2collection は読まない。
@@ -68,6 +90,9 @@ SKIP_REPORT="${SKIP_REPORT:-$REPORT_DIR/${REPORT_TIMESTAMP}_${OUTPUT_BASE}_skipp
 VALIDATE_ENABLED="${VALIDATE_ENABLED:-1}"
 VALIDATE_BIN="${VALIDATE_BIN:-$HOME/local/pds/validate/bin/validate}"
 VALIDATE_CATALOG="${VALIDATE_CATALOG-pds4-validate-catalog.xml}"
+# More options for PDS Validate, e.g. "-D --add-context-products context.json"
+# PDS Validate に足すオプション（例："-D --add-context-products context.json"）
+VALIDATE_OPTION="${VALIDATE_OPTION:-}"
 PYTHON="${PYTHON:-python3}"
 
 # -- Checks --------------------------------------------------------------------
@@ -166,4 +191,5 @@ fi
   --report "$VALIDATE_REPORT" \
   --validate-bin "$VALIDATE_BIN" \
   --catalog "$VALIDATE_CATALOG" \
-  --label-extension "lblx"
+  --label-extension "lblx" \
+  --validate-option="$VALIDATE_OPTION"
