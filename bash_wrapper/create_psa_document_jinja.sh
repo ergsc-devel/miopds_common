@@ -8,12 +8,33 @@
 # Usage / 使い方:
 #   create_psa_document_jinja.sh [DOCUMENT_DIR]
 #
-# Other settings are environment variables (see ../README.md).
-# その他の設定は環境変数で変更する（../README.md を参照）。
+# Other settings are read from the settings file (PIPELINE_SETTINGS), and
+# environment variables win over them (see README.md).
+# その他の設定は設定ファイル（PIPELINE_SETTINGS）から読み、環境変数で変更できる
+# （README.md を参照）。
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Read one settings file of the Bundle (README.md): the values of the Bundle and
+# the Document are the same in all its files. Choose the file with
+# PIPELINE_SETTINGS (any name); without it, the default below is read. Environment
+# variables given when running the script win over the values in the file.
+# この Bundle の設定ファイルを1つ読む（README.md）。Bundle と Document の値は、どの
+# ファイルでも同じ。ファイルは PIPELINE_SETTINGS で選ぶ（名前は自由）。指定がなければ
+# 下の既定のファイルを読む。実行時に付けた環境変数は、ファイルの値より優先される。
+PIPELINE_SETTINGS="${PIPELINE_SETTINGS:-$SCRIPT_DIR/../user_config/pipeline_settings.sh}"
+[[ -r "$PIPELINE_SETTINGS" ]] || {
+  echo "ERROR: settings file is not readable: $PIPELINE_SETTINGS" >&2
+  echo "       Copy user_config/pipeline_settings.sh, or set PIPELINE_SETTINGS" >&2
+  exit 1
+}
+SETTINGS_DIR="$(cd "$(dirname "$PIPELINE_SETTINGS")" && pwd)"
+# Use the full path: "source" searches PATH for a name without "/"
+# 絶対パスにする（source は、/ のない名前を PATH から探すため）
+PIPELINE_SETTINGS="$SETTINGS_DIR/${PIPELINE_SETTINGS##*/}"
+source "$PIPELINE_SETTINGS"
 
 # -- Document / Document の設定 ---------------------------------------------------
 # The PDF must be in DOCUMENT_DIR / PDF は DOCUMENT_DIR の中に置く
@@ -21,7 +42,11 @@ DOCUMENT_DIR="${1:-bc_mmo_pwi/document}"
 DOCUMENT_DIR="${DOCUMENT_DIR%/}"
 PDF_FILE="${PDF_FILE:-bc_mmo_pwi_data_user_guide.pdf}"
 DOCUMENT_LID="${DOCUMENT_LID:-urn:jaxa:darts:bc_mmo_pwi:document:bc_mmo_pwi_data_user_guide}"
-COLLECTION_LID="${COLLECTION_LID:-urn:jaxa:darts:bc_mmo_pwi:document}"
+# The settings file uses DOCUMENT_COLLECTION_LID, because the Collection script
+# uses COLLECTION_LID for the data Collection
+# 設定ファイルでは DOCUMENT_COLLECTION_LID を使う（Collection の shell が
+# COLLECTION_LID をデータの Collection の LID に使うため）
+COLLECTION_LID="${COLLECTION_LID:-${DOCUMENT_COLLECTION_LID:-urn:jaxa:darts:bc_mmo_pwi:document}}"
 VERSION_ID="${VERSION_ID:-1.0}"
 TITLE="${TITLE:-BepiColombo MMO Plasma Wave Investigation Data User Guide}"
 DESCRIPTION="${DESCRIPTION:-Data user guide for the BepiColombo Mercury Magnetospheric Orbiter Plasma Wave Investigation archive. The guide describes all level products, archive organization, data format, time and coordinate systems, calibration, processing, and quality information.}"
@@ -39,10 +64,10 @@ COLLECTION_OUTPUT="${COLLECTION_OUTPUT:-collection_bc_mmo_pwi_document.lblx}"
 INVENTORY_OUTPUT="${INVENTORY_OUTPUT:-${COLLECTION_OUTPUT%.lblx}.csv}"
 
 # Templates and config files / テンプレートと設定ファイル
-DOCUMENT_TEMPLATE="${DOCUMENT_TEMPLATE:-$SCRIPT_DIR/../templates/document_template.xml.j2}"
-COLLECTION_TEMPLATE="${COLLECTION_TEMPLATE:-$SCRIPT_DIR/../templates/document_collection_template.xml.j2}"
-MISSION_CONFIG="${MISSION_CONFIG:-$SCRIPT_DIR/../config/mission.json}"
-INSTRUMENT_CONFIG="${INSTRUMENT_CONFIG:-$SCRIPT_DIR/../config/instrument_pwi.json}"
+DOCUMENT_TEMPLATE="${DOCUMENT_TEMPLATE:-$SCRIPT_DIR/../label_templates/document_template.xml.j2}"
+COLLECTION_TEMPLATE="${COLLECTION_TEMPLATE:-$SCRIPT_DIR/../label_templates/document_collection_template.xml.j2}"
+MISSION_CONFIG="${MISSION_CONFIG:-$SCRIPT_DIR/../user_config/mission.json}"
+INSTRUMENT_CONFIG="${INSTRUMENT_CONFIG:-$SCRIPT_DIR/../user_config/instrument_pwi.json}"
 
 # -- Reports and PDS Validate / レポートと PDS Validate ---------------------------
 REPORT_DIR="${REPORT_DIR:-./pds_chk_log}"
@@ -57,9 +82,9 @@ VALIDATE_CATALOG="${VALIDATE_CATALOG-pds4-validate-catalog.xml}"   # "": no cata
 VALIDATE_OPTION="${VALIDATE_OPTION:-}"
 
 # Python that has miopds_common installed. It differs between servers
-# (python3 or python, venv path): set PYTHON for each server (../README.md).
+# (python3 or python, venv path): set PYTHON for each server (README.md).
 # miopds_common をインストールした Python。サーバーごとに異なるので
-# （python3 か python か、venv の場所）、サーバーごとに PYTHON を指定する（../README.md）。
+# （python3 か python か、venv の場所）、サーバーごとに PYTHON を指定する（README.md）。
 PYTHON="${PYTHON:-python3}"
 
 # -- Checks / 事前確認 ------------------------------------------------------------

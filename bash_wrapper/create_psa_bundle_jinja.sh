@@ -11,12 +11,33 @@
 # Default output / 既定の出力:
 #   bc_mmo_pwi/bc_mmo_pwi.lblx
 #
-# Other settings are environment variables (see ../README.md).
-# その他の設定は環境変数で変更する（../README.md を参照）。
+# Other settings are read from the settings file (PIPELINE_SETTINGS), and
+# environment variables win over them (see README.md).
+# その他の設定は設定ファイル（PIPELINE_SETTINGS）から読み、環境変数で変更できる
+# （README.md を参照）。
 #
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Read one settings file of the Bundle (README.md): the values of the Bundle and
+# the Document are the same in all its files. Choose the file with
+# PIPELINE_SETTINGS (any name); without it, the default below is read. Environment
+# variables given when running the script win over the values in the file.
+# この Bundle の設定ファイルを1つ読む（README.md）。Bundle と Document の値は、どの
+# ファイルでも同じ。ファイルは PIPELINE_SETTINGS で選ぶ（名前は自由）。指定がなければ
+# 下の既定のファイルを読む。実行時に付けた環境変数は、ファイルの値より優先される。
+PIPELINE_SETTINGS="${PIPELINE_SETTINGS:-$SCRIPT_DIR/../user_config/pipeline_settings.sh}"
+[[ -r "$PIPELINE_SETTINGS" ]] || {
+  echo "ERROR: settings file is not readable: $PIPELINE_SETTINGS" >&2
+  echo "       Copy user_config/pipeline_settings.sh, or set PIPELINE_SETTINGS" >&2
+  exit 1
+}
+SETTINGS_DIR="$(cd "$(dirname "$PIPELINE_SETTINGS")" && pwd)"
+# Use the full path: "source" searches PATH for a name without "/"
+# 絶対パスにする（source は、/ のない名前を PATH から探すため）
+PIPELINE_SETTINGS="$SETTINGS_DIR/${PIPELINE_SETTINGS##*/}"
+source "$PIPELINE_SETTINGS"
 
 # -- Bundle / Bundle の設定 -------------------------------------------------------
 BUNDLE_DIR="${1:-bc_mmo_pwi}"
@@ -30,9 +51,9 @@ MODIFICATION_DATE="${MODIFICATION_DATE:-$(date -u +%F)}"
 OUTPUT_FILE="${OUTPUT_FILE:-${BUNDLE_NAME}.lblx}"
 
 # Template and config files / テンプレートと設定ファイル
-TEMPLATE_FILE="${TEMPLATE_FILE:-${SCRIPT_DIR}/../templates/bundle_template.xml.j2}"
-MISSION_CONFIG="${MISSION_CONFIG:-${SCRIPT_DIR}/../config/mission.json}"
-INSTRUMENT_CONFIG="${INSTRUMENT_CONFIG:-${SCRIPT_DIR}/../config/instrument_pwi.json}"
+TEMPLATE_FILE="${TEMPLATE_FILE:-${SCRIPT_DIR}/../label_templates/bundle_template.xml.j2}"
+MISSION_CONFIG="${MISSION_CONFIG:-${SCRIPT_DIR}/../user_config/mission.json}"
+INSTRUMENT_CONFIG="${INSTRUMENT_CONFIG:-${SCRIPT_DIR}/../user_config/instrument_pwi.json}"
 
 # -- Reports and PDS Validate / レポートと PDS Validate ---------------------------
 REPORT_DIR="${REPORT_DIR:-./pds_chk_log}"
@@ -52,9 +73,9 @@ VALIDATE_OPTION="${VALIDATE_OPTION:-}"
 BUNDLE_LABEL_EXTENSION="${BUNDLE_LABEL_EXTENSION-lblx}"
 
 # Python that has miopds_common installed. It differs between servers
-# (python3 or python, venv path): set PYTHON for each server (../README.md).
+# (python3 or python, venv path): set PYTHON for each server (README.md).
 # miopds_common をインストールした Python。サーバーごとに異なるので
-# （python3 か python か、venv の場所）、サーバーごとに PYTHON を指定する（../README.md）。
+# （python3 か python か、venv の場所）、サーバーごとに PYTHON を指定する（README.md）。
 PYTHON="${PYTHON:-python3}"
 
 # -- Checks / 事前確認 ------------------------------------------------------------
